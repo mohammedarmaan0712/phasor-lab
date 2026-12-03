@@ -1,7 +1,6 @@
 #include <iostream>    // input and output
 #include <complex>     // phasors
 #include <cmath>       // sqrt, cos, exp
-#include <numbers>     // std::numbers::pi (C++20)
 #include <vector>      // lists of samples
 #include <string>      // text
 
@@ -36,7 +35,7 @@ class trig_wave_func{
             angular_frequency = angular_frequency_init;
             amplitude = amplitude_in;
             if (is_cos_in){phase_shift =  phase_shift_in;}            
-            else {phase_shift =  phase_shift_in + std::numbers::pi/2.00;}
+            else {phase_shift = phase_shift_in + std::acos(-1.0) / 2.0;}
         }
         double at(double time_in){
             return amplitude * cos(angular_frequency*time_in + phase_shift);
@@ -61,8 +60,8 @@ class circuit{
             source_voltage_function{source_voltage_function_in},
             resistor_resistance{resistor_resistance_in},
             capacitor_capacitance{capacitor_capacitance_in}{
-                generatre_phasors();
                 impedence = resistor_resistance+ 1.0/(1i*source_voltage_function.get_angular_frequency()*capacitor_capacitance);
+                generatre_phasors();
             }
         void generatre_phasors(){
             source_voltage_phasor = std::polar(source_voltage_function.get_amplitude(),
@@ -84,9 +83,10 @@ int main()
 {
     try {
         trig_wave_func v_source = trig_wave_func(5000, 3.14, 5, true);
-        circuit test = circuit(v_source, 1000, 0.0005);
+        circuit test = circuit(v_source, 1000, 2e-7);
         trig_wave_func current_func = test.get_current_func();
         cout << "current amplitude: " << current_func.get_amplitude() << endl;
+        cout << "current phase shift: " << current_func.get_phase_shift() << endl;
     }
     catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << '\n';
