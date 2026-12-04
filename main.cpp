@@ -48,45 +48,97 @@ class trig_wave_func{
 //create a RC circuit function with one resistor and one capacitor
 //scale up later
 
+/*
+create a class for circuit components with the following attributes
+1. the impedence/resistance of the component
+2. the type of component
+3. a getter function that returns the impedence 
+4. another getter that returns the resistance/capacitance/inductance of the component
+5. another getter that returns the type of the component
+*/
+
+class component{
+    private:
+        complex<double> impedence;
+        double value; //resistance, capacitance, or inductance
+        
+    public:
+        enum component_type{resistor, capacitor, inductor} type;
+    //ctor
+        component(double value_in, component_type type_in){
+            value = value_in;
+            type = type_in;
+        }
+        //getters 
+        complex<double> get_impedence(double angular_frequency){
+            switch(type){
+                case resistor:
+                    return complex<double>(value, 0);
+                case capacitor:
+                    return complex<double>(0, -1/(angular_frequency * value));
+                case inductor:
+                    return complex<double>(0, angular_frequency * value);
+            }
+            return complex<double>(0, 0); //default case, should not happen
+        }
+        double get_value(){return value;}
+        component_type get_type(){return type;}
+};
+
 class circuit{
     private:
         trig_wave_func source_voltage_function;
-        double resistor_resistance;
-        double capacitor_capacitance;
-        complex<double> source_voltage_phasor, current_phasor, impedence;
+        vector<component> components;
+        complex<double> source_voltage_phasor, current_phasor;
     public:
-        circuit(trig_wave_func source_voltage_function_in, double resistor_resistance_in,
-                double capacitor_capacitance_in): 
+        circuit(trig_wave_func source_voltage_function_in, vector<component> components_in): 
             source_voltage_function{source_voltage_function_in},
-            resistor_resistance{resistor_resistance_in},
-            capacitor_capacitance{capacitor_capacitance_in}{
-                impedence = resistor_resistance+ 1.0/(1i*source_voltage_function.get_angular_frequency()*capacitor_capacitance);
+            components{components_in}{
                 generatre_phasors();
             }
+        complex<double> calculate_impedence(){
+            complex<double> impedence = 0;
+            for (auto& comp : components){
+                impedence += comp.get_impedence(source_voltage_function.get_angular_frequency());
+            }
+            return impedence;
+        }
         void generatre_phasors(){
             source_voltage_phasor = std::polar(source_voltage_function.get_amplitude(),
                  source_voltage_function.get_phase_shift()); 
-            current_phasor = source_voltage_phasor/impedence;
+            current_phasor = source_voltage_phasor/calculate_impedence();
         }
         trig_wave_func get_current_func(){
             return trig_wave_func(source_voltage_function.get_angular_frequency(),
                     std::arg(current_phasor), std::abs(current_phasor), true);
         }
-        trig_wave_func get_voltage_func(){
-            return trig_wave_func(source_voltage_function.get_angular_frequency(),
-                    std::arg(current_phasor), std::abs(current_phasor), true);
-        }
+        complex<double> get_current_phasor(){return current_phasor;}
+        complex<double> get_source_voltage_phasor(){return source_voltage_phasor;}
 };
 
+
+/*
+next tasks
+1. scale up to RL circuits and modify the circuit class to auto determine if it is RC or RL or both
+2. reimplement the functions such that they work for both RC and RL circuits
+3. scale up to more than one resistor and more than one capacitor and more than one inductor
+
+*/
 
 int main()
 {
     try {
-        trig_wave_func v_source = trig_wave_func(5000, 3.14, 5, true);
-        circuit test = circuit(v_source, 1000, 2e-7);
+        trig_wave_func v_source = trig_wave_func(1000, 0.5, 20, true);
+        vector<component> components = {component(30, component::resistor), 
+                                        component(2.5e-5, component::capacitor), 
+                                        component(0.08, component::inductor)};
+        circuit test = circuit(v_source,components);
         trig_wave_func current_func = test.get_current_func();
+        complex<double> volt_func = test.get_source_voltage_phasor();
         cout << "current amplitude: " << current_func.get_amplitude() << endl;
         cout << "current phase shift: " << current_func.get_phase_shift() << endl;
+        cout << "voltage amplitude: " << std::abs(volt_func) << endl;
+        cout << "voltage phase shift: " << std::arg(volt_func) << endl;
     }
     catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << '\n';
@@ -94,3 +146,4 @@ int main()
     }
     return 0;
 }
+
